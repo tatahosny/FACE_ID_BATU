@@ -495,7 +495,69 @@ export default function AdminSchedulesPage() {
   });
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="max-w-7xl mx-auto space-y-6 print:max-w-none print:space-y-2">
+      {/* Global Print Styles for A4 Colored Landscape Output */}
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
+            @media print {
+              @page {
+                size: A4 landscape;
+                margin: 7mm 8mm;
+              }
+              html, body {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+                background: #ffffff !important;
+                color: #0f172a !important;
+                height: auto !important;
+                overflow: visible !important;
+              }
+              .print-schedule-table {
+                width: 100% !important;
+                min-width: 0 !important;
+                table-layout: auto !important;
+                border-collapse: collapse !important;
+                font-size: 8.5pt !important;
+              }
+              .print-schedule-table thead {
+                display: table-header-group !important;
+              }
+              .print-schedule-table tr {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+              }
+              .print-schedule-table thead th {
+                background-color: #1e3a8a !important;
+                color: #ffffff !important;
+                border: 1px solid #1e293b !important;
+                padding: 6px 6px !important;
+                font-size: 8.5pt !important;
+                font-weight: 800 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
+              .print-schedule-table tbody td {
+                border: 1px solid #cbd5e1 !important;
+                padding: 5px 6px !important;
+                font-size: 8pt !important;
+                line-height: 1.35 !important;
+                vertical-align: middle !important;
+                word-break: break-word !important;
+              }
+              .print-schedule-table tbody tr:nth-child(even) {
+                background-color: #eff6ff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
+              .print-schedule-table tbody tr:nth-child(odd) {
+                background-color: #ffffff !important;
+              }
+            }
+          `,
+        }}
+      />
       {/* Header */}
       <div className="print:hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
@@ -628,29 +690,35 @@ export default function AdminSchedulesPage() {
       {activeTab === "BIOMETRICS" && (
         <div className="bg-slate-900/90 rounded-3xl border border-slate-800 shadow-2xl p-6 sm:p-10 backdrop-blur-xl text-white print:bg-white print:text-black print:border-none print:shadow-none print:p-0 space-y-6">
           {/* Printable Official University Header */}
-          <div className="hidden print:flex flex-col items-center justify-center border-b-2 border-black pb-4 mb-6 text-center">
-            <div className="w-24 h-24 mx-auto mb-2 flex items-center justify-center">
-              <img
-                src="/images/batu-logo.png"
-                alt="شعار جامعة برج العرب التكنولوجية"
-                className="max-h-full max-w-full object-contain"
-              />
+          <div className="hidden print:flex items-center justify-between border-b-2 border-blue-900 pb-3 mb-3 px-2 bg-gradient-to-l from-blue-50 via-white to-indigo-50 rounded-t-xl">
+            <div className="flex items-center gap-3">
+              <div className="w-14 h-14 flex items-center justify-center bg-white rounded-xl p-1 border border-blue-200 shadow-sm">
+                <img
+                  src="/images/batu-logo.png"
+                  alt="شعار جامعة برج العرب التكنولوجية"
+                  className="max-h-full max-w-full object-contain"
+                />
+              </div>
+              <div className="text-right">
+                <h1 className="text-base font-black text-blue-950 tracking-tight">
+                  جامعة برج العرب التكنولوجية (BATU)
+                </h1>
+                <h2 className="text-xs font-bold text-slate-700">
+                  كلية تكنولوجيا الصناعة والطاقة • قسم تكنولوجيا المعلومات
+                </h2>
+              </div>
             </div>
-            <h1 className="text-xl font-black text-black tracking-tight">
-              جامعة برج العرب التكنولوجية (BATU)
-            </h1>
-            <h2 className="text-sm font-bold text-slate-800 mt-0.5">
-              كلية تكنولوجيا الصناعة والطاقة • قسم تكنولوجيا المعلومات
-            </h2>
-            <h3 className="text-base font-extrabold text-blue-900 mt-2 bg-slate-100 px-4 py-1 rounded-lg border border-slate-300 inline-block">
-              الجدول الرسمي المعتمد لتسجيل بصمة الوجه {filterYear !== "ALL" ? `(${filterYear})` : ""}
-            </h3>
-            <div className="flex items-center justify-center gap-4 text-xs font-bold text-slate-700 mt-2">
-              <span>العام الجامعي: 2026 / 2027</span>
-              <span>•</span>
-              <span>تاريخ الطباعة: {new Date().toLocaleDateString("ar-EG")}</span>
-              <span>•</span>
-              <span className="text-emerald-800 font-bold">معتمد رسمياً للنشر</span>
+
+            <div className="text-center">
+              <h3 className="text-sm font-black text-white bg-blue-900 px-4 py-1.5 rounded-lg shadow-sm inline-block">
+                الجدول الرسمي المعتمد لتسجيل بصمة الوجه {filterYear !== "ALL" ? `(${filterYear})` : ""}
+              </h3>
+            </div>
+
+            <div className="text-left text-[10px] font-bold text-slate-700 space-y-0.5">
+              <div>العام الجامعي: <span className="text-blue-900">2026 / 2027</span></div>
+              <div>تاريخ الطباعة: <span className="text-blue-900">{new Date().toLocaleDateString("ar-EG")}</span></div>
+              <div className="text-emerald-700 font-black">✓ معتمد رسمياً للنشر</div>
             </div>
           </div>
 
@@ -800,7 +868,7 @@ export default function AdminSchedulesPage() {
             </div>
           ) : (
             <div className="overflow-x-auto custom-scrollbar print:overflow-visible">
-              <table className="w-full text-right border-collapse border border-slate-700 print:border-2 print:border-black text-xs sm:text-sm min-w-[850px] print:min-w-0">
+              <table className="print-schedule-table w-full text-right border-collapse border border-slate-700 print:border print:border-slate-400 text-xs sm:text-sm min-w-[850px] print:min-w-0">
                 <thead>
                   <tr className="bg-[#0b101d] border-b-2 border-slate-700 text-slate-200 text-xs font-black print:bg-slate-100 print:text-black print:border-b-2 print:border-black">
                     <th className="p-3 border border-slate-700 print:border print:border-black text-center w-12 bg-slate-900/90 print:bg-slate-100">
@@ -1129,45 +1197,37 @@ export default function AdminSchedulesPage() {
 
           {/* Booked Slots Management Table */}
           <div className="bg-slate-900/90 rounded-3xl border border-slate-800 p-6 sm:p-10 shadow-2xl backdrop-blur-xl space-y-6 text-white print:bg-white print:text-black print:border-none print:shadow-none print:p-0">
-            {/* Print Styles for Landscape */}
-            <style dangerouslySetInnerHTML={{ __html: `
-              @media print {
-                @page {
-                  size: landscape;
-                  margin: 8mm;
-                }
-                body {
-                  -webkit-print-color-adjust: exact !important;
-                  print-color-adjust: exact !important;
-                }
-              }
-            `}} />
-
             {/* Printable Official University Header for Free Slots */}
-            <div className="hidden print:flex flex-col items-center justify-center border-b-2 border-black pb-4 mb-6 text-center">
-              <div className="w-24 h-24 mx-auto mb-2 flex items-center justify-center">
-                <img
-                  src="/images/batu-logo.png"
-                  alt="شعار جامعة برج العرب التكنولوجية"
-                  className="max-h-full max-w-full object-contain"
-                />
+            <div className="hidden print:flex items-center justify-between border-b-2 border-purple-900 pb-3 mb-3 px-2 bg-gradient-to-l from-purple-50 via-white to-pink-50 rounded-t-xl">
+              <div className="flex items-center gap-3">
+                <div className="w-14 h-14 flex items-center justify-center bg-white rounded-xl p-1 border border-purple-200 shadow-sm">
+                  <img
+                    src="/images/batu-logo.png"
+                    alt="شعار جامعة برج العرب التكنولوجية"
+                    className="max-h-full max-w-full object-contain"
+                  />
+                </div>
+                <div className="text-right">
+                  <h1 className="text-base font-black text-purple-950 tracking-tight">
+                    جامعة برج العرب التكنولوجية (BATU)
+                  </h1>
+                  <h2 className="text-xs font-bold text-slate-700">
+                    كلية تكنولوجيا الصناعة والطاقة • قسم تكنولوجيا المعلومات
+                  </h2>
+                </div>
               </div>
-              <h1 className="text-xl font-black text-black tracking-tight">
-                جامعة برج العرب التكنولوجية (BATU)
-              </h1>
-              <h2 className="text-sm font-bold text-slate-800 mt-0.5">
-                كلية تكنولوجيا الصناعة والطاقة • قسم تكنولوجيا المعلومات
-              </h2>
-              <h3 className="text-base font-extrabold text-purple-900 mt-2 bg-slate-100 px-4 py-1 rounded-lg border border-slate-300 inline-block">
-                الجدول الرسمي المعتمد لفترات فراغ سكاشن الفرقة الثالثة (المعتمد بواسطة المناديب)
-                {freeSpecFilter !== "ALL" ? ` • شعبة ${freeSpecFilter}` : ""}
-              </h3>
-              <div className="flex items-center justify-center gap-4 text-xs font-bold text-slate-700 mt-2">
-                <span>العام الجامعي: 2026 / 2027</span>
-                <span>•</span>
-                <span>تاريخ الطباعة: {new Date().toLocaleDateString("ar-EG")}</span>
-                <span>•</span>
-                <span className="text-emerald-800 font-bold">معتمد رسمياً للنشر والطباعة</span>
+
+              <div className="text-center">
+                <h3 className="text-sm font-black text-white bg-purple-900 px-4 py-1.5 rounded-lg shadow-sm inline-block">
+                  الجدول الرسمي المعتمد لفترات فراغ سكاشن الفرقة الثالثة
+                  {freeSpecFilter !== "ALL" ? ` • شعبة ${freeSpecFilter}` : ""}
+                </h3>
+              </div>
+
+              <div className="text-left text-[10px] font-bold text-slate-700 space-y-0.5">
+                <div>العام الجامعي: <span className="text-purple-900">2026 / 2027</span></div>
+                <div>تاريخ الطباعة: <span className="text-purple-900">{new Date().toLocaleDateString("ar-EG")}</span></div>
+                <div className="text-emerald-700 font-black">✓ معتمد رسمياً للنشر والطباعة</div>
               </div>
             </div>
 

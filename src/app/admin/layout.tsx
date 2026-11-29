@@ -160,10 +160,10 @@ export default function AdminLayout({
     : navSections;
 
   return (
-    <div className="h-screen max-h-screen bg-[#070b14] text-slate-100 flex flex-col font-arabic selection:bg-blue-600 selection:text-white overflow-hidden">
+    <div className="h-screen max-h-screen bg-[#070b14] text-slate-100 flex flex-col font-arabic selection:bg-blue-600 selection:text-white overflow-hidden print:h-auto print:max-h-none print:overflow-visible print:bg-white print:text-black">
       {/* Top Banner if Logged Out */}
       {authLoaded && !sessionUser && (
-        <div className="flex-shrink-0 bg-amber-950/90 border-b border-amber-500/40 text-amber-200 px-4 py-2.5 text-xs flex flex-col sm:flex-row items-center justify-between gap-2 shadow-lg z-50">
+        <div className="print:hidden flex-shrink-0 bg-amber-950/90 border-b border-amber-500/40 text-amber-200 px-4 py-2.5 text-xs flex flex-col sm:flex-row items-center justify-between gap-2 shadow-lg z-50">
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
             <span className="font-bold">تنبيه: أنت تتصفح لوحة التحكم كزائر غير مسجل الدخول.</span>
@@ -182,7 +182,7 @@ export default function AdminLayout({
       )}
 
       {/* Dedicated High-Tech Top Bar (Autonomous Admin Header) */}
-      <header className="flex-shrink-0 z-40 bg-[#0d1322]/90 backdrop-blur-xl border-b border-blue-900/40 px-3 sm:px-6 py-2.5 flex items-center justify-between shadow-2xl gap-2">
+      <header className="print:hidden flex-shrink-0 z-40 bg-[#0d1322]/90 backdrop-blur-xl border-b border-blue-900/40 px-3 sm:px-6 py-2.5 flex items-center justify-between shadow-2xl gap-2">
         <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
           {/* Mobile Sidebar Toggle */}
           <button
@@ -329,10 +329,10 @@ export default function AdminLayout({
       </header>
 
       {/* Admin Workspace: Futuristic Sidebar + Canvas */}
-      <div className="flex-1 flex overflow-hidden min-h-0 relative">
+      <div className="flex-1 flex overflow-hidden min-h-0 relative print:block print:overflow-visible">
         {/* Sleek Command Sidebar */}
         <aside
-          className={`fixed md:relative inset-y-0 right-0 z-50 md:z-30 w-72 h-full bg-[#0b101d] border-l border-blue-900/30 flex flex-col justify-between transition-transform duration-300 ease-in-out md:translate-x-0 flex-shrink-0 shadow-2xl md:shadow-none ${
+          className={`print:hidden fixed md:relative inset-y-0 right-0 z-50 md:z-30 w-72 h-full bg-[#0b101d] border-l border-blue-900/30 flex flex-col justify-between transition-transform duration-300 ease-in-out md:translate-x-0 flex-shrink-0 shadow-2xl md:shadow-none ${
             sidebarOpen ? "translate-x-0" : "translate-x-full"
           }`}
         >
@@ -419,8 +419,8 @@ export default function AdminLayout({
         )}
 
         {/* Main Command Workspace */}
-        <main className="flex-1 h-full overflow-y-auto min-h-0 bg-gradient-to-b from-[#070b14] via-[#090e1a] to-[#070b14] p-3.5 sm:p-6 lg:p-8 custom-scrollbar">
-          <div className="max-w-7xl mx-auto">{children}</div>
+        <main className="flex-1 h-full overflow-y-auto min-h-0 bg-gradient-to-b from-[#070b14] via-[#090e1a] to-[#070b14] p-3.5 sm:p-6 lg:p-8 custom-scrollbar print:h-auto print:overflow-visible print:bg-none print:bg-white print:p-0">
+          <div className="max-w-7xl mx-auto print:max-w-none">{children}</div>
         </main>
       </div>
     </div>
