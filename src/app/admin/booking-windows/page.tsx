@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { formatCairoDateTime } from "@/lib/utils/datetime";
 import { ACADEMIC_YEARS, SPECIALIZATIONS } from "@/lib/constants/academic";
@@ -120,6 +120,8 @@ export default function AdminBookingWindowsPage() {
   // GPS Device Location State for Administrator
   const [adminLocation, setAdminLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [gpsDetecting, setGpsDetecting] = useState(false);
+  const [gpsCaptureError, setGpsCaptureError] = useState<string | null>(null);
+  const gpsCaptureErrorRef = useRef<string | null>(null);
 
   // Show the last captured point as a visual aid only.  It is never used to
   // open a window: every opening must stamp the administrator's current device
@@ -131,24 +133,47 @@ export default function AdminBookingWindowsPage() {
         setAdminLocation(JSON.parse(cached));
       }
     } catch {}
-    detectAdminLocation();
   }, []);
 
   // Capture a fresh, high-accuracy point.  A low-accuracy Wi-Fi/IP location is
   // not suitable for a strict 20 m radius.
   const detectAdminLocation = async (): Promise<{ latitude: number; longitude: number } | null> => {
     if (typeof window === "undefined" || !navigator.geolocation) {
+      const message = "هذا المتصفح لا يدعم تحديد الموقع. افتح النظام من Chrome أو Edge واسمح للموقع بالوصول للموقع الجغرافي.";
+      gpsCaptureErrorRef.current = message;
+      setGpsCaptureError(message);
       return null;
     }
 
     setGpsDetecting(true);
+    gpsCaptureErrorRef.current = null;
+    setGpsCaptureError(null);
+
+    // Requesting the position only after a real click is important: Chrome/Edge
+    // can then show their native Allow/Block permission prompt to the admin.
+    try {
+      const permission = await navigator.permissions?.query({ name: "geolocation" });
+      if (permission?.state === "denied") {
+        const message = "تم رفض إذن الموقع لهذا الموقع. من علامة القفل بجوار عنوان الموقع اختر «السماح بالموقع»، ثم أعد المحاولة.";
+        gpsCaptureErrorRef.current = message;
+        setGpsCaptureError(message);
+        setGpsDetecting(false);
+        return null;
+      }
+    } catch {
+      // The Permissions API is optional; getCurrentPosition below still opens
+      // the browser's native permission prompt when needed.
+    }
+
+    let failureMessage: string | null = null;
 
     const tryGet = (options: PositionOptions) =>
       new Promise<{ latitude: number; longitude: number } | null>((resolve) => {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             if (!Number.isFinite(pos.coords.latitude) || !Number.isFinite(pos.coords.longitude) || pos.coords.accuracy > 20) {
-              console.warn("[GPS] Location accuracy is not sufficient for a 20 metre booking radius.");
+              failureMessage = `تم الحصول على موقع، لكن دقته الحالية ±${Math.round(pos.coords.accuracy)} متر وليست كافية لنطاق 20 متر. فعّل «الموقع الدقيق» وانتظر قليلاً في مكان مفتوح ثم أعد المحاولة.`;
+              console.warn("[GPS]", failureMessage);
               resolve(null);
               return;
             }
@@ -157,6 +182,11 @@ export default function AdminBookingWindowsPage() {
           },
           (err) => {
             console.warn("[GPS]", err.message);
+            failureMessage = err.code === err.PERMISSION_DENIED
+              ? "تم رفض إذن الموقع. من علامة القفل بجوار عنوان الموقع اختر «السماح بالموقع» ثم أعد المحاولة."
+              : err.code === err.TIMEOUT
+                ? "استغرق GPS وقتاً أطول من المتوقع. فعّل الموقع الدقيق وانتظر قليلاً ثم أعد المحاولة."
+                : "تعذر تحديد موقع الجهاز. تأكد من تفعيل GPS و«الموقع الدقيق» للمتصفح.";
             resolve(null);
           },
           options
@@ -174,6 +204,9 @@ export default function AdminBookingWindowsPage() {
       } catch {}
       return coords;
     }
+    const message = failureMessage || "تعذر التقاط موقع جهازك. اسمح للموقع بالوصول إلى GPS ثم أعد المحاولة.";
+    gpsCaptureErrorRef.current = message;
+    setGpsCaptureError(message);
     return null;
   };
 
@@ -187,7 +220,7 @@ export default function AdminBookingWindowsPage() {
       setActionLoading(windowId);
       const loc = await getAdminLocation();
       if (!loc) {
-        alert("⚠️ تعذر التقاط موقع دقيق لجهازك ضمن 20 متراً.\nيرجى السماح بإذن الموقع وتفعيل GPS ثم إعادة المحاولة.");
+        alert(`⚠️ ${gpsCaptureErrorRef.current || "تعذر التقاط موقع جهازك."}`);
         return;
       }
 
@@ -231,7 +264,7 @@ export default function AdminBookingWindowsPage() {
       if (newStatus === "OPEN") {
         location = await getAdminLocation();
         if (!location) {
-          alert("⚠️ تعذر التقاط موقع دقيق لجهازك ضمن 20 متراً.\n\nفعّل GPS/إذن الموقع وانتظر دقة أفضل ثم أعد فتح الحجز.");
+          alert(`⚠️ ${gpsCaptureErrorRef.current || "تعذر التقاط موقع جهازك."}`);
           setActionLoading(null);
           return;
         }
@@ -292,7 +325,7 @@ export default function AdminBookingWindowsPage() {
       if (action === "OPEN") {
         location = await getAdminLocation();
         if (!location) {
-          alert("⚠️ تعذر التقاط موقع دقيق لجهازك ضمن 20 متراً.\n\nفعّل GPS/إذن الموقع وانتظر دقة أفضل ثم أعد فتح الحجز.");
+          alert(`⚠️ ${gpsCaptureErrorRef.current || "تعذر التقاط موقع جهازك."}`);
           setBulkActionLoading(false);
           return;
         }
@@ -336,7 +369,7 @@ export default function AdminBookingWindowsPage() {
       if (formStatus === "OPEN") {
         loc = await getAdminLocation();
         if (!loc) {
-          setMessage({ text: "تعذر التقاط موقع دقيق لجهازك ضمن 20 متراً. فعّل GPS/إذن الموقع ثم أعد المحاولة.", type: "error" });
+          setMessage({ text: gpsCaptureErrorRef.current || "تعذر التقاط موقع جهازك.", type: "error" });
           return;
         }
       }
@@ -569,6 +602,11 @@ export default function AdminBookingWindowsPage() {
                 ? "✅ تم التقاط موقع دقيق. عند فتح الحجز أو تثبيت موقع سكشن، سيُلتقط موقع جديد من جهازك ويُحفظ كنقطة الارتكاز لنطاق 20 متراً."
                 : "يرجى النقر على زر «تحديد/تحديث موقع جهازي» والسماح للمتصفح بالوصول للموقع. عند الفتح يُطلب موقع حديث ودقيق لنطاق 20 متراً."}
             </p>
+            {gpsCaptureError && (
+              <p className="text-[11px] text-amber-300 mt-2 leading-relaxed">
+                ⚠️ {gpsCaptureError}
+              </p>
+            )}
           </div>
         </div>
 
