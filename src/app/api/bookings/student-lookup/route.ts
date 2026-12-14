@@ -13,6 +13,7 @@ import { eq, and, sql, desc, ne, lt } from "drizzle-orm";
 import { apiError, apiSuccess } from "@/lib/utils/response";
 import { BOOKING_STATUSES, BOOKING_WINDOW_STATUSES } from "@/lib/constants/statuses";
 import { formatQueueNumber, formatCairoDateTime } from "@/lib/utils/datetime";
+import { parseGpsCoordinates } from "@/lib/utils/geo";
 
 export const dynamic = "force-dynamic";
 
@@ -221,7 +222,8 @@ export async function GET(req: NextRequest) {
         : null,
       isWindowOpen,
       windowId: openWindow?.id || null,
-      hasGpsRestriction: !!(openWindow?.openLatitude && openWindow?.openLongitude),
+      hasGpsRestriction: !!parseGpsCoordinates(openWindow?.openLatitude, openWindow?.openLongitude),
+      gpsAnchorConfigured: !!parseGpsCoordinates(openWindow?.openLatitude, openWindow?.openLongitude),
       windowClosedReason,
     });
   } catch (error: any) {

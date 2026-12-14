@@ -171,6 +171,16 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    if (error.code === "GPS_ANCHOR_REQUIRED") {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "GPS_ANCHOR_REQUIRED",
+          error: "لم يتم تثبيت موقع جهاز البصمة لهذه الفترة بعد. يرجى إبلاغ مسؤول البصمة لتحديث موقع السكشن من صفحة إدارة الحجز.",
+        },
+        { status: 400 }
+      );
+    }
     if (error.message === "UNAUTHORIZED") {
       return apiError("يرجى إدخال الرقم الأكاديمي للحجز", 401, "UNAUTHORIZED");
     }

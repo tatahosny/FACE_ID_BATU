@@ -217,6 +217,14 @@ function BookingContent() {
       const location = locationResult.location;
       const deviceId = getOrCreateDeviceId();
 
+      if (lookupResult.hasGpsRestriction && !location) {
+        setGpsErrorModal({
+          message: locationResult.error || "تعذر الحصول على موقعك الحالي. فعّل الموقع الدقيق للمتصفح ثم أعد المحاولة.",
+          distance: null,
+        });
+        return;
+      }
+
       const idempotencyKey = `book_${lookupResult.student.academicNumber}_${Date.now()}`;
 
       const res = await fetch("/api/bookings", {
@@ -249,6 +257,13 @@ function BookingContent() {
         if (json.code === "GPS_REQUIRED") {
           setGpsErrorModal({
             message: locationResult.error || json.error || "يرجى تفعيل وتحديد موقع الـ GPS من هاتفك للتحقق من تواجدك في مقر الجامعة لإتمام الحجز.",
+            distance: null,
+          });
+          return;
+        }
+        if (json.code === "GPS_ANCHOR_REQUIRED") {
+          setGpsErrorModal({
+            message: json.error || "لم يتم تثبيت موقع جهاز البصمة لهذه الفترة بعد. يرجى إبلاغ مسؤول البصمة.",
             distance: null,
           });
           return;
@@ -647,9 +662,18 @@ function BookingContent() {
                     </div>
                   )}
 
+                  {lookupResult.isWindowOpen && !lookupResult.gpsAnchorConfigured && (
+                    <div className="p-3.5 rounded-2xl bg-amber-950/40 border border-amber-500/30 text-xs text-amber-100 flex items-center gap-2.5">
+                      <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>
+                        التحقق بالموقع غير مُعَد لهذه الفترة بعد. لا يمكن إتمام الحجز قبل أن يثبت مسؤول البصمة موقع جهازه.
+                      </span>
+                    </div>
+                  )}
+
                   <button
                     onClick={handleCreateBooking}
-                    disabled={bookingLoading}
+                    disabled={bookingLoading || !lookupResult.gpsAnchorConfigured}
                     className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white font-extrabold text-base shadow-xl shadow-emerald-600/30 transition transform hover:-translate-y-0.5 flex items-center justify-center gap-2"
                   >
                     {bookingLoading ? (

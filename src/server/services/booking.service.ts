@@ -289,40 +289,42 @@ export class BookingService {
           }
         }
 
-        // 5.1 GPS Verification: the saved point is the device which opened this
-        // window, and the allowed radius is exactly 20 metres.
+        // 5.1 GPS Verification: a booking window must always be anchored to
+        // the device that opened it.  Legacy/unconfigured windows must never
+        // silently bypass the location check.
         let calculatedDistance: number | null = null;
-        if (targetWindow.openLatitude && targetWindow.openLongitude) {
-          const windowLocation = parseGpsCoordinates(targetWindow.openLatitude, targetWindow.openLongitude);
-          const studentLocation = parseGpsCoordinates(meta?.latitude, meta?.longitude);
+        const windowLocation = parseGpsCoordinates(targetWindow.openLatitude, targetWindow.openLongitude);
+        if (!windowLocation) {
+          const err: any = new Error(
+            "GPS_ANCHOR_REQUIRED:لم يتم تثبيت موقع جهاز البصمة لهذه الفترة بعد. يرجى إبلاغ مسؤول البصمة لتحديث موقع السكشن من صفحة إدارة الحجز."
+          );
+          err.code = "GPS_ANCHOR_REQUIRED";
+          throw err;
+        }
 
-          if (!windowLocation) {
-            // Do not apply a distance calculation to corrupt legacy data.
-            // The administrator can re-stamp this window from the booking controls page.
-            console.warn(`Invalid GPS anchor for booking window ${targetWindow.id}; skipping GPS check.`);
-          } else if (!studentLocation) {
+        const studentLocation = parseGpsCoordinates(meta?.latitude, meta?.longitude);
+        if (!studentLocation) {
             const err: any = new Error(
               "GPS_REQUIRED:يرجى تفعيل وتحديد موقع الـ GPS من هاتفك للتحقق من تواجدك في مقر الجامعة لإتمام الحجز."
             );
             err.code = "GPS_REQUIRED";
             throw err;
-          } else {
-            calculatedDistance = calculateDistanceMeters(
-              windowLocation.latitude,
-              windowLocation.longitude,
-              studentLocation.latitude,
-              studentLocation.longitude
-            );
+        }
 
-          if (calculatedDistance > BOOKING_LOCATION_RADIUS_METERS) {
+        calculatedDistance = calculateDistanceMeters(
+          windowLocation.latitude,
+          windowLocation.longitude,
+          studentLocation.latitude,
+          studentLocation.longitude
+        );
+
+        if (calculatedDistance > BOOKING_LOCATION_RADIUS_METERS) {
             const err: any = new Error(
               "GPS_TOO_FAR:أنت خارج نطاق الحجز المسموح به حول جهاز البصمة (20 متراً)."
             );
             err.code = "GPS_TOO_FAR";
             err.distance = calculatedDistance;
             throw err;
-          }
-          }
         }
 
         // 6. Check existing active booking for this student in this window (idempotency check)
