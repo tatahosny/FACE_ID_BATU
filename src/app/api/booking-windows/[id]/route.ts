@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/security/auth";
 import { USER_ROLES } from "@/lib/constants/statuses";
 import { updateBookingWindowStatusSchema } from "@/lib/validation/booking";
 import { apiError, apiSuccess } from "@/lib/utils/response";
+import { parseGpsCoordinates } from "@/lib/utils/geo";
 import { BookingService } from "@/server/services/booking.service";
 import { NotificationService } from "@/server/services/notification.service";
 
@@ -40,14 +41,15 @@ export async function PATCH(
 
     // 1.5 Update GPS Location Action directly
     if (parsed.data.action === "UPDATE_LOCATION" || body.action === "UPDATE_LOCATION") {
-      if (body.latitude === undefined || body.longitude === undefined || body.latitude === null || body.longitude === null) {
+      const location = parseGpsCoordinates(body.latitude, body.longitude);
+      if (!location) {
         return apiError("إحداثيات الموقع (GPS) مطلوبة لتثبيت مكان الحجز", 400);
       }
       const [updatedLoc] = await db
         .update(bookingWindows)
         .set({
-          openLatitude: String(body.latitude),
-          openLongitude: String(body.longitude),
+          openLatitude: String(location.latitude),
+          openLongitude: String(location.longitude),
           updatedAt: new Date(),
         })
         .where(eq(bookingWindows.id, windowId))
@@ -55,7 +57,7 @@ export async function PATCH(
 
       return apiSuccess(
         updatedLoc,
-        `تم تثبيت إحداثيات موقع الشباك بنجاح (${Number(body.latitude).toFixed(4)}, ${Number(body.longitude).toFixed(4)})!`
+        `تم تثبيت إحداثيات موقع الشباك بنجاح (${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)})!`
       );
     }
 
@@ -73,12 +75,19 @@ export async function PATCH(
       updateFields.subSection = parsed.data.subSection;
     }
 
-    if (body.latitude !== undefined && body.longitude !== undefined && body.latitude !== null && body.longitude !== null && String(body.latitude).trim() !== "") {
-      updateFields.openLatitude = String(body.latitude);
-      updateFields.openLongitude = String(body.longitude);
+    const suppliedLocation = parseGpsCoordinates(body.latitude, body.longitude);
+    if ((body.latitude !== undefined || body.longitude !== undefined) && !suppliedLocation) {
+      return apiError("إحداثيات موقع جهاز البصمة غير صالحة", 400);
+    }
+    if (suppliedLocation) {
+      updateFields.openLatitude = String(suppliedLocation.latitude);
+      updateFields.openLongitude = String(suppliedLocation.longitude);
     }
 
     if (parsed.data.status === "OPEN") {
+      if (!suppliedLocation) {
+        return apiError("يلزم تثبيت موقع جهاز البصمة الحالي لفتح الحجز بنطاق 20 متراً", 400);
+      }
       updateFields.startsAt = new Date(Date.now() - 3600000);
       updateFields.endsAt = new Date(Date.now() + 86400000 * 30);
     }

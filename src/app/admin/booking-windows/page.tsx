@@ -121,7 +121,9 @@ export default function AdminBookingWindowsPage() {
   const [adminLocation, setAdminLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [gpsDetecting, setGpsDetecting] = useState(false);
 
-  // Proactive location detection on mount
+  // Show the last captured point as a visual aid only.  It is never used to
+  // open a window: every opening must stamp the administrator's current device
+  // position, otherwise a stale point can incorrectly reject nearby students.
   useEffect(() => {
     try {
       const cached = localStorage.getItem("batu_admin_gps");
@@ -132,7 +134,8 @@ export default function AdminBookingWindowsPage() {
     detectAdminLocation();
   }, []);
 
-  // Multi-tier GPS detection (works reliably on both PCs/Laptops and Mobile Phones)
+  // Capture a fresh, high-accuracy point.  A low-accuracy Wi-Fi/IP location is
+  // not suitable for a strict 20 m radius.
   const detectAdminLocation = async (): Promise<{ latitude: number; longitude: number } | null> => {
     if (typeof window === "undefined" || !navigator.geolocation) {
       return null;
@@ -144,6 +147,11 @@ export default function AdminBookingWindowsPage() {
       new Promise<{ latitude: number; longitude: number } | null>((resolve) => {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
+            if (!Number.isFinite(pos.coords.latitude) || !Number.isFinite(pos.coords.longitude) || pos.coords.accuracy > 20) {
+              console.warn("[GPS] Location accuracy is not sufficient for a 20 metre booking radius.");
+              resolve(null);
+              return;
+            }
             const coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
             resolve(coords);
           },
@@ -155,13 +163,7 @@ export default function AdminBookingWindowsPage() {
         );
       });
 
-    // 1. Fast attempt with low accuracy (IP/Wi-Fi positioning - works quickly on laptops and office PCs)
-    let coords = await tryGet({ enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 });
-
-    // 2. Fallback to high accuracy (GPS sensors on mobile / enabled laptops)
-    if (!coords) {
-      coords = await tryGet({ enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
-    }
+    const coords = await tryGet({ enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 
     setGpsDetecting(false);
 
@@ -171,21 +173,11 @@ export default function AdminBookingWindowsPage() {
         localStorage.setItem("batu_admin_gps", JSON.stringify(coords));
       } catch {}
       return coords;
-    } else {
-      try {
-        const cached = localStorage.getItem("batu_admin_gps");
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          setAdminLocation(parsed);
-          return parsed;
-        }
-      } catch {}
-      return null;
     }
+    return null;
   };
 
   const getAdminLocation = async (): Promise<{ latitude: number; longitude: number } | null> => {
-    if (adminLocation) return adminLocation;
     return await detectAdminLocation();
   };
 
@@ -193,12 +185,9 @@ export default function AdminBookingWindowsPage() {
   const handleSetWindowLocation = async (windowId: string) => {
     try {
       setActionLoading(windowId);
-      let loc = adminLocation;
+      const loc = await getAdminLocation();
       if (!loc) {
-        loc = await detectAdminLocation();
-      }
-      if (!loc) {
-        alert("⚠️ تعذر التقاط موقع جهازك.\nيرجى التأكد من السماح بإذن الموقع الجغرافي (Location Permission) في متصفحك ثم إعادة المحاولة.");
+        alert("⚠️ تعذر التقاط موقع دقيق لجهازك ضمن 20 متراً.\nيرجى السماح بإذن الموقع وتفعيل GPS ثم إعادة المحاولة.");
         return;
       }
 
@@ -242,13 +231,9 @@ export default function AdminBookingWindowsPage() {
       if (newStatus === "OPEN") {
         location = await getAdminLocation();
         if (!location) {
-          const proceed = confirm(
-            "⚠️ تنبيه: لم يتمكن المتصفح من التقاط إحداثيات موقع جهازك (GPS).\n\nهل ترغب بالاستمرار في فتح الحجز بدون تحديد إحداثيات (سيتخطى الطلاب فحص نطاق الـ 20 متراً)؟"
-          );
-          if (!proceed) {
-            setActionLoading(null);
-            return;
-          }
+          alert("⚠️ تعذر التقاط موقع دقيق لجهازك ضمن 20 متراً.\n\nفعّل GPS/إذن الموقع وانتظر دقة أفضل ثم أعد فتح الحجز.");
+          setActionLoading(null);
+          return;
         }
       }
 
@@ -307,13 +292,9 @@ export default function AdminBookingWindowsPage() {
       if (action === "OPEN") {
         location = await getAdminLocation();
         if (!location) {
-          const proceed = confirm(
-            "⚠️ تنبيه: لم يتمكن المتصفح من التقاط إحداثيات موقع جهازك (GPS).\n\nهل ترغب بالاستمرار في فتح الحجز بدون تحديد إحداثيات للمجموعات المحددة؟"
-          );
-          if (!proceed) {
-            setBulkActionLoading(false);
-            return;
-          }
+          alert("⚠️ تعذر التقاط موقع دقيق لجهازك ضمن 20 متراً.\n\nفعّل GPS/إذن الموقع وانتظر دقة أفضل ثم أعد فتح الحجز.");
+          setBulkActionLoading(false);
+          return;
         }
       }
 
@@ -351,9 +332,13 @@ export default function AdminBookingWindowsPage() {
       setSubmitting(true);
       setMessage(null);
 
-      let loc = adminLocation;
-      if (formStatus === "OPEN" && !loc) {
+      let loc = null;
+      if (formStatus === "OPEN") {
         loc = await getAdminLocation();
+        if (!loc) {
+          setMessage({ text: "تعذر التقاط موقع دقيق لجهازك ضمن 20 متراً. فعّل GPS/إذن الموقع ثم أعد المحاولة.", type: "error" });
+          return;
+        }
       }
 
       const startsAt = formStartsAt ? new Date(formStartsAt).toISOString() : new Date().toISOString();
@@ -567,7 +552,7 @@ export default function AdminBookingWindowsPage() {
           </div>
           <div>
             <div className="text-xs font-bold text-white flex items-center gap-2 flex-wrap">
-              <span>إحداثيات جهازك الحالي لنطاق البصمة (GPS):</span>
+              <span>آخر إحداثيات دقيقة تم التقاطها للجهاز (GPS):</span>
               {adminLocation ? (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -581,8 +566,8 @@ export default function AdminBookingWindowsPage() {
             </div>
             <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
               {adminLocation
-                ? "✅ تم التقاط موقع جهازك بنجاح! سيتم تثبيت هذه الإحداثيات تلقائياً كنقطة ارتكاز (نطاق 20 متراً) لأي سكشن تفتحه."
-                : "يرجى النقر على زر «تحديد/تحديث موقع جهازي» والسماح للمتصفح بالوصول للموقع لتثبيت مكان الحجز تلقائياً."}
+                ? "✅ تم التقاط موقع دقيق. عند فتح الحجز أو تثبيت موقع سكشن، سيُلتقط موقع جديد من جهازك ويُحفظ كنقطة الارتكاز لنطاق 20 متراً."
+                : "يرجى النقر على زر «تحديد/تحديث موقع جهازي» والسماح للمتصفح بالوصول للموقع. عند الفتح يُطلب موقع حديث ودقيق لنطاق 20 متراً."}
             </p>
           </div>
         </div>

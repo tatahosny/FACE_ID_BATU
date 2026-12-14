@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/security/auth";
 import { USER_ROLES } from "@/lib/constants/statuses";
 import { createBookingWindowSchema } from "@/lib/validation/booking";
 import { apiError, apiSuccess } from "@/lib/utils/response";
+import { parseGpsCoordinates } from "@/lib/utils/geo";
 
 export const dynamic = "force-dynamic";
 
@@ -115,8 +116,15 @@ export async function POST(req: NextRequest) {
     }
 
     const subSec = parsed.data.subSection || "ALL";
-    const openLat = body.latitude !== undefined && body.latitude !== null && String(body.latitude).trim() !== "" ? String(body.latitude) : undefined;
-    const openLon = body.longitude !== undefined && body.longitude !== null && String(body.longitude).trim() !== "" ? String(body.longitude) : undefined;
+    const suppliedLocation = parseGpsCoordinates(body.latitude, body.longitude);
+    if ((body.latitude !== undefined || body.longitude !== undefined) && !suppliedLocation) {
+      return apiError("إحداثيات موقع جهاز البصمة غير صالحة", 400);
+    }
+    if (parsed.data.status === "OPEN" && !suppliedLocation) {
+      return apiError("يلزم تثبيت موقع جهاز البصمة الحالي لفتح الحجز بنطاق 20 متراً", 400);
+    }
+    const openLat = suppliedLocation ? String(suppliedLocation.latitude) : undefined;
+    const openLon = suppliedLocation ? String(suppliedLocation.longitude) : undefined;
 
     const [groupRecord] = await db
       .select({ academicYear: groups.academicYear, specialization: groups.specialization })

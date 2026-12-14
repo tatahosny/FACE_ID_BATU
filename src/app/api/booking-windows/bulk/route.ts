@@ -8,6 +8,7 @@ import { apiError, apiSuccess } from "@/lib/utils/response";
 import { TelegramService } from "@/server/services/telegram.service";
 import { BookingService } from "@/server/services/booking.service";
 import { NotificationService } from "@/server/services/notification.service";
+import { parseGpsCoordinates } from "@/lib/utils/geo";
 
 export const dynamic = "force-dynamic";
 
@@ -49,12 +50,14 @@ export async function POST(req: NextRequest) {
     };
 
     if (action === "OPEN") {
+      const suppliedLocation = parseGpsCoordinates(body.latitude, body.longitude);
+      if (!suppliedLocation) {
+        return apiError("يلزم تثبيت موقع جهاز البصمة الحالي لفتح الحجز بنطاق 20 متراً", 400);
+      }
       updateData.startsAt = new Date(Date.now() - 3600000);
       updateData.endsAt = new Date(Date.now() + 86400000 * 30);
-      if (body.latitude !== undefined && body.longitude !== undefined && body.latitude !== null && body.longitude !== null) {
-        updateData.openLatitude = String(body.latitude);
-        updateData.openLongitude = String(body.longitude);
-      }
+      updateData.openLatitude = String(suppliedLocation.latitude);
+      updateData.openLongitude = String(suppliedLocation.longitude);
     }
 
     const updatedList = await db

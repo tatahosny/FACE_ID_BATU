@@ -13,7 +13,7 @@ import {
 import { eq, and, sql, ne, desc, or, inArray, lt } from "drizzle-orm";
 import { BOOKING_STATUSES, BookingStatus, BOOKING_WINDOW_STATUSES } from "@/lib/constants/statuses";
 import { formatQueueNumber } from "@/lib/utils/datetime";
-import { calculateDistanceMeters } from "@/lib/utils/geo";
+import { BOOKING_LOCATION_RADIUS_METERS, calculateDistanceMeters, parseGpsCoordinates } from "@/lib/utils/geo";
 import { TelegramService } from "./telegram.service";
 import { NotificationService } from "./notification.service";
 import { SettingsService } from "./settings.service";
@@ -289,32 +289,39 @@ export class BookingService {
           }
         }
 
-        // 5.1 GPS Verification (Distance check within 20 meters)
+        // 5.1 GPS Verification: the saved point is the device which opened this
+        // window, and the allowed radius is exactly 20 metres.
         let calculatedDistance: number | null = null;
         if (targetWindow.openLatitude && targetWindow.openLongitude) {
-          const winLat = parseFloat(targetWindow.openLatitude);
-          const winLon = parseFloat(targetWindow.openLongitude);
+          const windowLocation = parseGpsCoordinates(targetWindow.openLatitude, targetWindow.openLongitude);
+          const studentLocation = parseGpsCoordinates(meta?.latitude, meta?.longitude);
 
-          const studentLat = meta?.latitude !== undefined && meta?.latitude !== null ? parseFloat(String(meta.latitude)) : NaN;
-          const studentLon = meta?.longitude !== undefined && meta?.longitude !== null ? parseFloat(String(meta.longitude)) : NaN;
-
-          if (isNaN(studentLat) || isNaN(studentLon)) {
+          if (!windowLocation) {
+            // Do not apply a distance calculation to corrupt legacy data.
+            // The administrator can re-stamp this window from the booking controls page.
+            console.warn(`Invalid GPS anchor for booking window ${targetWindow.id}; skipping GPS check.`);
+          } else if (!studentLocation) {
             const err: any = new Error(
               "GPS_REQUIRED:يرجى تفعيل وتحديد موقع الـ GPS من هاتفك للتحقق من تواجدك في مقر الجامعة لإتمام الحجز."
             );
             err.code = "GPS_REQUIRED";
             throw err;
-          }
+          } else {
+            calculatedDistance = calculateDistanceMeters(
+              windowLocation.latitude,
+              windowLocation.longitude,
+              studentLocation.latitude,
+              studentLocation.longitude
+            );
 
-          calculatedDistance = calculateDistanceMeters(winLat, winLon, studentLat, studentLon);
-
-          if (calculatedDistance > 20) {
+          if (calculatedDistance > BOOKING_LOCATION_RADIUS_METERS) {
             const err: any = new Error(
-              "GPS_TOO_FAR:روح مكان البصمة و احجز من هناك بلاش ذكاء وتحجز من بدرى ومتجيش غير فى الاخر"
+              "GPS_TOO_FAR:أنت خارج نطاق الحجز المسموح به حول جهاز البصمة (20 متراً)."
             );
             err.code = "GPS_TOO_FAR";
             err.distance = calculatedDistance;
             throw err;
+          }
           }
         }
 
