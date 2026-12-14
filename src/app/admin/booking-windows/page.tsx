@@ -135,8 +135,9 @@ export default function AdminBookingWindowsPage() {
     } catch {}
   }, []);
 
-  // Capture a fresh, high-accuracy point.  A low-accuracy Wi-Fi/IP location is
-  // not suitable for a strict 20 m radius.
+  // Capture a fresh point from the administrator's device.  The point is used
+  // as the booking anchor even when the browser reports a wide accuracy range;
+  // the server still limits students to 20 m from that captured point.
   const detectAdminLocation = async (): Promise<{ latitude: number; longitude: number } | null> => {
     if (typeof window === "undefined" || !navigator.geolocation) {
       const message = "هذا المتصفح لا يدعم تحديد الموقع. افتح النظام من Chrome أو Edge واسمح للموقع بالوصول للموقع الجغرافي.";
@@ -171,8 +172,8 @@ export default function AdminBookingWindowsPage() {
       new Promise<{ latitude: number; longitude: number } | null>((resolve) => {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
-            if (!Number.isFinite(pos.coords.latitude) || !Number.isFinite(pos.coords.longitude) || pos.coords.accuracy > 20) {
-              failureMessage = `تم الحصول على موقع، لكن دقته الحالية ±${Math.round(pos.coords.accuracy)} متر وليست كافية لنطاق 20 متر. فعّل «الموقع الدقيق» وانتظر قليلاً في مكان مفتوح ثم أعد المحاولة.`;
+            if (!Number.isFinite(pos.coords.latitude) || !Number.isFinite(pos.coords.longitude)) {
+              failureMessage = "تم استلام إحداثيات غير صالحة من الجهاز. أعد تشغيل GPS ثم حاول مرة أخرى.";
               console.warn("[GPS]", failureMessage);
               resolve(null);
               return;
@@ -585,7 +586,7 @@ export default function AdminBookingWindowsPage() {
           </div>
           <div>
             <div className="text-xs font-bold text-white flex items-center gap-2 flex-wrap">
-              <span>آخر إحداثيات دقيقة تم التقاطها للجهاز (GPS):</span>
+              <span>آخر إحداثيات تم التقاطها للجهاز (GPS):</span>
               {adminLocation ? (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -599,8 +600,8 @@ export default function AdminBookingWindowsPage() {
             </div>
             <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
               {adminLocation
-                ? "✅ تم التقاط موقع دقيق. عند فتح الحجز أو تثبيت موقع سكشن، سيُلتقط موقع جديد من جهازك ويُحفظ كنقطة الارتكاز لنطاق 20 متراً."
-                : "يرجى النقر على زر «تحديد/تحديث موقع جهازي» والسماح للمتصفح بالوصول للموقع. عند الفتح يُطلب موقع حديث ودقيق لنطاق 20 متراً."}
+                ? "✅ تم التقاط موقع جهازك. عند فتح الحجز أو تثبيت موقع سكشن، سيُلتقط موقع جديد من جهازك ويُحفظ كنقطة الارتكاز لنطاق 20 متراً."
+                : "يرجى النقر على زر «تحديد/تحديث موقع جهازي» والسماح للمتصفح بالوصول للموقع. عند الفتح يُطلب موقع حديث كنقطة ارتكاز لنطاق 20 متراً."}
             </p>
             {gpsCaptureError && (
               <p className="text-[11px] text-amber-300 mt-2 leading-relaxed">
