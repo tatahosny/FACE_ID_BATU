@@ -77,19 +77,41 @@ function BookingContent() {
     }
   };
 
-  // Student GPS retrieval
-  const getStudentLocation = async (): Promise<{ latitude: number; longitude: number } | null> => {
-    if (typeof window === "undefined" || !navigator.geolocation) return null;
-    return new Promise((resolve) => {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
-        (err) => {
-          console.warn("[Student GPS Warning]:", err.message);
-          resolve(null);
-        },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
-      );
-    });
+  // Student GPS retrieval. Some phones need more than a few seconds for their
+  // first GPS fix, so retry with a fresh high-accuracy request before using a
+  // short-lived browser/network location as a fallback.
+  const getStudentLocation = async (): Promise<{
+    location: { latitude: number; longitude: number } | null;
+    error?: string;
+  }> => {
+    if (typeof window === "undefined" || !navigator.geolocation) {
+      return { location: null, error: "المتصفح لا يدعم تحديد الموقع الجغرافي. افتح الرابط من Chrome أو Safari واسمح للموقع بالوصول للموقع." };
+    }
+
+    const readLocation = (options: PositionOptions) =>
+      new Promise<{ location: { latitude: number; longitude: number } | null; error?: string }>((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+          (position) => resolve({
+            location: { latitude: position.coords.latitude, longitude: position.coords.longitude },
+          }),
+          (geoError) => {
+            console.warn("[Student GPS Warning]:", geoError.code, geoError.message);
+            const error = geoError.code === geoError.PERMISSION_DENIED
+              ? "إذن الموقع مرفوض للمتصفح. اسمح للموقع بالوصول إلى الموقع الدقيق ثم أعد المحاولة."
+              : geoError.code === geoError.TIMEOUT
+                ? "استغرق GPS وقتاً أطول من المتوقع. انتظر لحظات في مكان مفتوح ثم اضغط الحجز مرة أخرى."
+                : "تعذر الحصول على موقع GPS الحالي. تأكد من تفعيل «الموقع الدقيق» للمتصفح ثم أعد المحاولة.";
+            resolve({ location: null, error });
+          },
+          options
+        );
+      });
+
+    const precise = await readLocation({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    if (precise.location) return precise;
+
+    const fallback = await readLocation({ enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 });
+    return fallback.location ? fallback : { location: null, error: fallback.error || precise.error };
   };
 
   // Auto lookup if academicNumber is passed via redirect
@@ -191,7 +213,8 @@ function BookingContent() {
       setDeviceLockModal(null);
 
       // Attempt to retrieve student GPS location
-      const location = await getStudentLocation();
+      const locationResult = await getStudentLocation();
+      const location = locationResult.location;
       const deviceId = getOrCreateDeviceId();
 
       const idempotencyKey = `book_${lookupResult.student.academicNumber}_${Date.now()}`;
@@ -225,7 +248,7 @@ function BookingContent() {
         }
         if (json.code === "GPS_REQUIRED") {
           setGpsErrorModal({
-            message: json.error || "يرجى تفعيل وتحديد موقع الـ GPS من هاتفك للتحقق من تواجدك في مقر الجامعة لإتمام الحجز.",
+            message: locationResult.error || json.error || "يرجى تفعيل وتحديد موقع الـ GPS من هاتفك للتحقق من تواجدك في مقر الجامعة لإتمام الحجز.",
             distance: null,
           });
           return;
@@ -690,7 +713,7 @@ function BookingContent() {
                 تحقق الموقع الجغرافي (GPS)
               </span>
               <h3 className="text-xl sm:text-2xl font-black text-white leading-tight">
-                تنبيه: أنت خارج نطاق البصمة!
+                {gpsErrorModal.distance === null ? "تعذر تحديد موقعك الحالي" : "تنبيه: أنت خارج نطاق البصمة!"}
               </h3>
             </div>
 
