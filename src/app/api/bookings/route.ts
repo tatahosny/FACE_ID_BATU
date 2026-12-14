@@ -155,7 +155,7 @@ export async function POST(req: NextRequest) {
         {
           success: false,
           code: "GPS_TOO_FAR",
-          error: "أنت خارج نطاق الحجز المسموح به حول جهاز البصمة (20 متراً).",
+          error: "روح مكان البصمة و احجز من هناك بلاش ذكاء و تحجز من بدرى و متجيش غير فى الاخر",
           distance: error.distance,
         },
         { status: 400 }

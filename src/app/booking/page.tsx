@@ -249,7 +249,7 @@ function BookingContent() {
         }
         if (json.code === "GPS_TOO_FAR") {
           setGpsErrorModal({
-            message: json.error || "أنت خارج نطاق الحجز المسموح به حول جهاز البصمة (20 متراً).",
+            message: json.error || "روح مكان البصمة و احجز من هناك بلاش ذكاء و تحجز من بدرى و متجيش غير فى الاخر",
             distance: json.distance,
           });
           return;

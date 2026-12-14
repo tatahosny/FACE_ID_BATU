@@ -320,7 +320,7 @@ export class BookingService {
 
         if (calculatedDistance > BOOKING_LOCATION_RADIUS_METERS) {
             const err: any = new Error(
-              "GPS_TOO_FAR:أنت خارج نطاق الحجز المسموح به حول جهاز البصمة (20 متراً)."
+              "GPS_TOO_FAR:روح مكان البصمة و احجز من هناك بلاش ذكاء و تحجز من بدرى و متجيش غير فى الاخر"
             );
             err.code = "GPS_TOO_FAR";
             err.distance = calculatedDistance;
